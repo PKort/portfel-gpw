@@ -3,6 +3,11 @@ import { quoteStatus, quoteTooltip } from "./quote-status.js";
 import { providerNames } from "./providers.js";
 import { validateSchedule, estimateDailyTokens, scheduleInterval } from "./quote-schedule.js";
 
+import { createValuationChart } from "./valuation-chart.js";
+
+const valuationChart = createValuationChart(document.querySelector(".valuation-panel"));
+let valuationRequest = 0;
+
 const money = new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN" });
 const percent = new Intl.NumberFormat("pl-PL", { style: "percent", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const price = new Intl.NumberFormat("pl-PL", { style: "currency", currency: "PLN", maximumFractionDigits: 3 });
@@ -203,6 +208,17 @@ function applyState(state) {
   form.elements.costMethod.options[0].textContent = `Globalna (${defaultCostMethod})`;
   if (editingTransactionId && !transactions.some(item => item.id === editingTransactionId)) resetTransactionForm();
   render();
+  void refreshValuationChart();
+}
+
+async function refreshValuationChart() {
+  const version = ++valuationRequest;
+  try {
+    const points = await request("/api/portfolio-history", { signal: AbortSignal.timeout(15_000) });
+    if (version === valuationRequest) valuationChart.show(points);
+  } catch {
+    if (version === valuationRequest) valuationChart.showError();
+  }
 }
 
 function render() {

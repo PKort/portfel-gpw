@@ -22,16 +22,16 @@ try {
     });
   });
   const base = `http://127.0.0.1:${port}`;
-  for (const path of ["/", "/index.html", "/app.js?v=15", "/portfolio.js", "/legacy-worker.js", "/styles.css", "/quote-schedule.js"]) {
+  for (const path of ["/", "/index.html", "/app.js?v=15", "/portfolio.js", "/legacy-worker.js", "/styles.css", "/quote-schedule.js", "/valuation-chart.js"]) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("cache-control"), "no-cache", path);
     await response.text();
   }
-  for (const path of ['/server.js', '/bossa.js', '/package.json', '/.env', '/data/portfolio.db', '/Dokumentacja%20bossaAPI%20-%20Pilotaz.pdf', '/bossaAPI_client_0_1.zip']) {
+  for (const path of ['/server.js', '/bossa.js', '/valuation-history.js', '/package.json', '/.env', '/data/portfolio.db', '/Dokumentacja%20bossaAPI%20-%20Pilotaz.pdf', '/bossaAPI_client_0_1.zip']) {
     assert.equal((await fetch(base + path)).status, 404, path);
   }
-  for (const path of ["/api/state", "/api/missing"]) {
+  for (const path of ["/api/state", "/api/portfolio-history", "/api/missing"]) {
     const response = await fetch(base + path);
     assert.equal(response.headers.get("cache-control"), "no-store", path);
     await response.text();
@@ -40,6 +40,7 @@ try {
     const response = await fetch(base + path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
     return { status: response.status, body: await response.json() };
   };
+  assert.deepEqual((await request("/api/portfolio-history")).body, []);
   const initialSchedule = (await request('/api/quote-schedule')).body;
   assert.equal(initialSchedule.estimate.enabled, false);
   assert.equal(initialSchedule.estimate.dailyTokens, 0);
@@ -61,10 +62,17 @@ try {
   assert.match(page, /Wszystkie operacje/);
   assert.match(page, /id="total-return"/);
   assert.match(page, /id="total-deposits"/);
+  assert.match(page, /id="valuation-heading"/);
   assert.doesNotMatch(page, /id="deposits-body"/);
   const transaction = { costMethod: null, id: "test-buy", createdAt: 1, date: "2026-01-01", ticker: "OLD", type: "BUY", quantity: 10, price: 20, fee: 0 };
   assert.equal((await request("/api/transactions", "POST", transaction)).status, 201);
   assert.equal((await request("/api/quotes/OLD", "PUT", { price: 25 })).status, 200);
+  const valuationHistory = (await request("/api/portfolio-history")).body;
+  assert.equal(valuationHistory[0].approximate, true);
+  assert.equal(valuationHistory.at(-1).approximate, false);
+  assert.equal(valuationHistory.at(-1).portfolioValue, 50);
+  assert.equal(valuationHistory.at(-1).cost, 200);
+  assert.equal(valuationHistory.at(-1).returnRate, null);
   assert.equal((await request("/api/state")).body.assets[0].ticker, "OLD");
   const definition = { ticker: "NEW", name: "Nowa nazwa", symbols: [{ platform: "GPW", symbol: "NEW" }] };
   assert.equal((await request("/api/assets/OLD", "PUT", definition)).status, 200);

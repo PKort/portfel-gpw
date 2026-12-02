@@ -266,3 +266,56 @@ button:disabled { opacity: .6; cursor: wait; }
 #quote-schedule-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 #quote-schedule-form .operation-footer { grid-column: 1 / -1; }
 @media (max-width: 600px) { #quote-schedule-form { grid-template-columns: 1fr; } }
+
+.valuation-panel {
+  --chart-blue: #255dad;
+  --chart-gold: #916000;
+  --chart-violet: #7950a1;
+  --chart-teal: #007986;
+}
+:root[data-theme="dark"] .valuation-panel {
+  --chart-blue: #82b4ff;
+  --chart-gold: #eabb64;
+  --chart-violet: #c9a1f0;
+  --chart-teal: #66d0de;
+}
+.valuation-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+.valuation-legend button {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 3px 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+}
+.valuation-legend button[aria-pressed="true"] { background: var(--secondary); }
+.valuation-legend span { width: 1.4rem; border-top: var(--series-width) solid var(--series-color); }
+.valuation-status { color: var(--muted); font-size: 0.85rem; }
+.valuation-panel svg { display: block; width: 100%; height: 265px; }
+.valuation-panel svg text { fill: var(--muted); font: 11px system-ui, sans-serif; }
+.valuation-grid { stroke: var(--border); }
+.valuation-cursor { stroke: var(--muted); stroke-dasharray: 2 3; pointer-events: none; }
+.valuation-panel label { display: flex; align-items: center; gap: 0.75rem; }
+.valuation-panel input { flex: 1; min-width: 0; accent-color: var(--positive); }
+.valuation-detail { margin-top: 0.75rem; font-size: 0.85rem; }
+.valuation-detail dl { display: flex; flex-wrap: wrap; gap: 0.5rem 1.1rem; margin-bottom: 0; }
+.valuation-detail dt { color: var(--muted); }
+.valuation-detail dd { margin: 0; font-variant-numeric: tabular-nums; }
+.valuation-panel [hidden] { display: none; }
+.valuation-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; margin-top: 0.75rem; }
+.valuation-controls label:first-child { flex: 1 1 16rem; }
+.valuation-controls label:last-child { margin-left: auto; }
+.valuation-controls select { width: auto; }
+.valuation-hit { fill: none; stroke: transparent; stroke-width: 13; stroke-linecap: round; pointer-events: stroke; }
+.valuation-panel svg [data-series] { cursor: pointer; }
+.valuation-legend .valuation-area-key { height: 0.65rem; background: color-mix(in srgb, var(--positive) 16%, transparent); }
+.valuation-area { fill: var(--positive); fill-opacity: 0.14; }
+.valuation-zero { stroke: var(--muted); stroke-dasharray: 5 3; }

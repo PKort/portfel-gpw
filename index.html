@@ -82,6 +82,28 @@
         </form>
       </dialog>
 
+      <section class="panel valuation-panel" aria-labelledby="valuation-heading">
+        <h2 id="valuation-heading">Wyniki portfela w czasie</h2>
+        <ul class="valuation-legend" hidden></ul>
+        <p class="valuation-status" role="status">Wczytywanie historii wycen…</p>
+        <svg hidden role="img" aria-label="Wykres portfela. Oś lewa w złotych, oś prawa w procentach."></svg>
+        <div class="valuation-controls">
+          <label hidden>Punkt w czasie <input type="range" min="0" max="0" value="0" /></label>
+          <label>Zakres czasu
+            <select class="valuation-period">
+              <option value="all">Cała historia</option>
+              <option value="12m">Ostatni rok</option>
+              <option value="6m">Ostatnie 6 miesięcy</option>
+              <option value="3m">Ostatnie 3 miesiące</option>
+              <option value="1m">Ostatni miesiąc</option>
+              <option value="7d">Ostatni tydzień</option>
+              <option value="1d">Ostatni dzień</option>
+            </select>
+          </label>
+        </div>
+        <div class="valuation-detail" hidden></div>
+      </section>
+
       <section class="panel positions-panel">
         <div class="panel-heading"><div><p class="eyebrow">Stan na dziś</p><h2>Pozycje i obserwowane</h2></div></div>
         <p id="watchlist-status" role="status"></p>

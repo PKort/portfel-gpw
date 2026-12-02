@@ -8,6 +8,7 @@ import { createAssetStore } from "./assets.js";
 import { createSettingsStore } from "./settings.js";
 import { migrateDatabase, priceToUnits } from "./database.js";
 import { createPriceStore } from "./prices.js";
+import { createValuationHistory } from "./valuation-history.js";
 import { createQuoteCollector } from "./quote-collector.js";
 import { providerNames } from "./providers.js";
 import { createQuoteScheduleStore } from "./quote-schedule-store.js";
@@ -28,16 +29,25 @@ const settings = createSettingsStore(db);
 const assets = createAssetStore(db);
 const prices = createPriceStore(db);
 const quoteSchedule = createQuoteScheduleStore(db);
-const collector = createQuoteCollector(db, prices, {
-  enabled: process.env.QUOTES_ENABLED !== "0", getIntervalSeconds: time => scheduleInterval(quoteSchedule.get(), time),
-});
 
 // Serve only browser assets; configuration, credentials and SQLite are private.
-const publicFiles = new Set(['index.html', 'favicon.svg', 'styles.css', 'app.js', 'theme.js', 'legacy-worker.js', 'portfolio.js', 'quote-status.js', 'providers.js', 'quote-schedule.js']);
+const publicFiles = new Set(['index.html', 'favicon.svg', 'styles.css', 'app.js', 'theme.js', 'legacy-worker.js', 'portfolio.js', 'quote-status.js', 'providers.js', 'quote-schedule.js', 'valuation-chart.js']);
 const mime = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml" };
 const getTransactions = () => db.prepare(`SELECT t.id, t.created_at AS createdAt, t.date, a.ticker, t.type, t.quantity, t.price, t.fee, t.cost_method AS costMethod
   FROM transactions t JOIN assets a ON a.id = t.asset_id ORDER BY t.date, t.created_at`).all();
 const getQuotes = () => prices.getQuotes();
+const valuations = createValuationHistory(db, prices, () => ({
+  transactions: getTransactions(), cashOperations: settings.cashOperations(), ...settings.get(),
+}));
+function captureValuation() {
+  try { valuations.capture(); }
+  catch (error) { console.error("Zapis wyceny portfela:", error.message); }
+}
+const collector = createQuoteCollector(db, prices, {
+  enabled: process.env.QUOTES_ENABLED !== "0",
+  getIntervalSeconds: time => scheduleInterval(quoteSchedule.get(), time),
+  onRefresh: captureValuation,
+});
 
 function sendJson(response, status, value) {
   response.writeHead(status, { "Content-Type": mime[".json"], "Cache-Control": "no-store" });
@@ -64,6 +74,7 @@ async function api(request, response, url) {
     return sendJson(response, 200, scheduleState());
   }
   if (request.method === "GET" && url.pathname === "/api/state") { const schedule = scheduleState(); return sendJson(response, 200, { transactions: getTransactions(), quotes: getQuotes(), assets: assets.list(), settings: settings.get(), cashDeposits: settings.deposits(), cashOperations: settings.cashOperations(), quoteDetails: prices.getQuoteDetails(), observedAssets: prices.listObserved(), quoteSchedule: schedule }); }
+  if (request.method === "GET" && url.pathname === "/api/portfolio-history") return sendJson(response, 200, valuations.history());
   if (request.method === "GET" && url.pathname === "/api/observed-assets") return sendJson(response, 200, prices.listObserved());
   if (request.method === "POST" && url.pathname === "/api/quotes/refresh") return sendJson(response, 200, await collector.run());
   if (request.method === "POST" && url.pathname.startsWith("/api/quotes/refresh/")) {
@@ -139,6 +150,7 @@ async function api(request, response, url) {
     if (!ticker || !Number.isFinite(Number(price)) || Number(price) < 0) return sendJson(response, 400, { error: "Nieprawidłowy kurs." });
     priceToUnits(Number(price));
     prices.saveManual(assets.ensure(ticker), Number(price));
+    captureValuation();
     return sendJson(response, 200, { ticker, price: Number(price) });
   }
   if (request.method === "POST" && url.pathname === "/api/demo") {
@@ -150,6 +162,7 @@ async function api(request, response, url) {
     [["2026-01-12", "PKO", "BUY", 20, 68.2, 5], ["2026-03-04", "PKO", "BUY", 10, 72.5, 5], ["2026-05-20", "PKO", "SELL", 8, 76.1, 5], ["2026-02-10", "CDR", "BUY", 5, 238, 5]].forEach((row, index) => insert.run(crypto.randomUUID(), now + index, row[0], assets.ensure(row[1]), ...row.slice(2)));
     prices.saveManual(assets.ensure("PKO"), 74.8);
     prices.saveManual(assets.ensure("CDR"), 252.4);
+    captureValuation();
     return sendJson(response, 200, { ok: true });
   }
   if (request.method === "DELETE" && url.pathname === "/api/state") {

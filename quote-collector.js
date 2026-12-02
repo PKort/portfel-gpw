@@ -3,7 +3,7 @@ import { fetchBankierQuote } from "./bankier.js";
 import { createBossaClient } from "./bossa.js";
 import { providerNames } from "./providers.js";
 
-export function createQuoteCollector(db, prices, { enabled = true, intervalSeconds = 300, fetchQuote = fetchYahooQuote, fetchProviders = {}, now = Date.now, fetchBossaBatch = createBossaClient({ now }).fetchBatch, getIntervalSeconds = null } = {}) {
+export function createQuoteCollector(db, prices, { enabled = true, intervalSeconds = 300, fetchQuote = fetchYahooQuote, fetchProviders = {}, now = Date.now, fetchBossaBatch = createBossaClient({ now }).fetchBatch, getIntervalSeconds = null, onRefresh = null } = {}) {
   if (!Number.isInteger(intervalSeconds) || intervalSeconds < 60) throw new Error("Interwał kursów musi wynosić co najmniej 60 sekund.");
   const adapters = { yahoo: fetchQuote, bankier: fetchBankierQuote, ...fetchProviders };
   for (const [id, name] of Object.entries(providerNames)) {
@@ -96,6 +96,7 @@ export function createQuoteCollector(db, prices, { enabled = true, intervalSecon
         }
       }
     }
+    if (updated && !stopped) onRefresh?.();
     return { status: retryAt !== null ? "backoff" : "complete", updated, failed, skipped, nextAttemptAt, retryAt };
   }
   function run() {

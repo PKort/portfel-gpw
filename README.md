@@ -149,7 +149,7 @@ Serwer HTTP udostępnia wyłącznie jawną listę plików interfejsu. Kod serwer
 
 ## Historia cen i model bazy
 
-Aplikacja pobiera kursy z Yahoo Finance, Bankier.pl lub bossaAPI Notowania. Import wcześniejszej historii i wykres historycznej wartości portfela nie są jeszcze zaimplementowane. Ręczne wpisanie kursu dopisuje obserwację z bieżącym czasem zamiast nadpisywać poprzedni kurs.
+Aplikacja pobiera kursy z Yahoo Finance, Bankier.pl lub bossaAPI Notowania. Aplikacja nie importuje wcześniejszych notowań hurtowo. Ręczne wpisanie kursu dopisuje obserwację z bieżącym czasem zamiast nadpisywać poprzedni kurs.
 
 - `schema_migrations` zapisuje wersje migracji i czas ich zastosowania.
 - `assets` ma stały UUID, ticker, nazwę, rynek (`XWAR`), walutę (`PLN`), opcjonalny ISIN i czas archiwizacji. Unikalna jest para rynek–ticker. Obecny interfejs i obliczenia nadal obsługują GPW/PLN.
@@ -160,7 +160,7 @@ Aplikacja pobiera kursy z Yahoo Finance, Bankier.pl lub bossaAPI Notowania. Impo
 - `price_observations` przechowuje cenę w jednostkach 1/1 000 000 waluty, walutę, źródło, rodzaj (`last`, `close`, `manual`), czas notowania i odbioru w milisekundach UTC, datę sesji oraz klucz deduplikacji. Cena `close` wymaga daty sesji. Przechowujemy ceny surowe, bez korekt o zdarzenia korporacyjne.
 - `asset_price_preferences` wskazuje serię do wyceny. Interfejs używa `saveFeedSettings`, które zachowuje dotychczasową serię do udanego pobrania; ręczny wpis nie przełącza skonfigurowanego źródła. Pierwszy ręczny wpis zastępuje wybór serii `legacy`.
 
-`createPriceStore` w `prices.js` udostępnia zapis obserwacji, konfigurację źródła, listę obserwowanych instrumentów oraz odczyt ostatnich kursów. `getQuotes(timestamp)` wybiera obserwacje nie późniejsze niż wskazany czas; brak ceny oznacza brak klucza w wyniku. Obecny ekran portfela nadal używa dotychczasowej logiki obliczeń, w której brak kursu daje zero — obsługa niepełnej wyceny jest potrzebna przed wdrożeniem wykresów historycznych.
+`createPriceStore` w `prices.js` udostępnia zapis obserwacji, konfigurację źródła, listę obserwowanych instrumentów oraz odczyt ostatnich kursów. `getQuotes(timestamp)` wybiera obserwacje nie późniejsze niż wskazany czas; brak ceny oznacza brak klucza w wyniku. Na wykresie brak kursu otwartej pozycji w zapisanej wycenie powoduje przerwę w liniach zależnych od kursów.
 
 Adapter dostawcy musi zapewnić prawidłową walutę, rodzaj ceny, datę sesji oraz stabilny klucz zdarzenia. Powtórny zapis tego samego klucza dla instrumentu i źródła jest pomijany; korekty wymagają nowego klucza zdarzenia. Kolejność odbioru nie nadpisuje kolejności czasu notowania.
 
@@ -231,3 +231,10 @@ Przeniesienie obecnej bazy na inny serwer opisuje [SERVER-MIGRATION.md](SERVER-M
 W zakładce **Aktywa** przycisk **☆ Przypnij** dodaje instrument do sekcji **Stan na dziś → Pozycje i obserwowane**, także bez zakupu akcji. Kurs, źródło i odświeżanie działają tak samo jak dla pozycji. Instrument bez otwartej pozycji ma oznaczenie **Obserwowane** oraz kreski zamiast liczby akcji, kosztu, wartości i wyniku; nie wpływa na podsumowanie portfela. **★ Odepnij** usuwa przypięcie, ale otwarta pozycja pozostaje widoczna.
 
 Przypięcia przechowuje tabela `pinned_assets` powiązana ze stałym identyfikatorem aktywa. Tabela powstaje automatycznie przy starcie, bez zmiany transakcji i salda. Zmiana tickera zachowuje przypięcie. Archiwizacja ukrywa obserwowany instrument bez pozycji i wstrzymuje pobieranie; przywrócenie przywraca także przypięcie. `PUT /api/pins/:ticker` przyjmuje `{ "pinned": true | false }`, a elementy `assets` w `GET /api/state` zawierają `pinned`.
+
+
+### Historia wycen portfela
+
+Wycena portfela wraz z wycenami jego pozycji jest zapisywana w SQLite po udanym odświeżeniu notowań lub ręcznym wpisaniu kursu, z odstępem co najmniej 60 sekund. Wykres pokazuje zapisy z ostatnich dwóch dni w pełnej rozdzielczości, a dla starszych okresów ostatni zapis z danej godziny (do 30 dni) lub dnia.
+
+Przed pierwszym zapisem wykres pokazuje przybliżone wyceny dzienne na podstawie operacji i ostatnich dostępnych kursów z danego dnia lub wcześniejszych. Jeśli brak takiego kursu, używana jest cena ostatniej transakcji na instrumencie. Niedatowana korekta gotówki jest traktowana jako część salda początkowego. Wykres oznacza ten okres liniami przerywanymi.
